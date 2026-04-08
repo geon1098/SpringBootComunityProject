@@ -1,0 +1,33 @@
+server:
+  port: 8091
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/community_dev
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        default_batch_fetch_size: 100
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+jwt:
+  secret: ZGV2LXNlY3JldC1rZXktZm9yLWNvbW11bml0eS1wcm9qZWN0LW11c3QtYmUtbG9uZy1lbm91Z2g=
+  access-token-validity: 1800000      # 30분 (ms)
+  refresh-token-validity: 604800000   # 7일 (ms)
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+    org.hibernate.orm.jdbc.bind: trace
