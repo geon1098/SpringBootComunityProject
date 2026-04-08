@@ -3,6 +3,7 @@ package com.community.backend.post.controller;
 import com.community.backend.common.dto.ApiResponse;
 import com.community.backend.post.dto.*;
 import com.community.backend.post.service.PostService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -39,9 +40,23 @@ public class PostController {
     }
 
     @GetMapping("/{postId}")
-    public ApiResponse<PostResponse> getPost(@PathVariable("postId") Long postId) {
-        PostResponse response = postService.getPost(postId);
+    public ApiResponse<PostResponse> getPost(
+            @PathVariable("postId") Long postId,
+            HttpServletRequest request
+    ) {
+        String clientId = resolveClientId(request);
+        PostResponse response = postService.getPostWithView(postId, clientId);
         return ApiResponse.success(response);
+    }
+
+    private String resolveClientId(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isBlank()) {
+            ip = request.getRemoteAddr();
+        } else {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
     }
 
     @PutMapping("/{postId}")

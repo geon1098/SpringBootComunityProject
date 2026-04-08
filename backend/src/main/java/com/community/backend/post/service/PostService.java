@@ -49,26 +49,25 @@ public class PostService {
         ));
     }
 
-    public PostResponse getPost(Long postId) {
+    public PostResponse getPostWithView(Long postId, String clientId) {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new CustomException(ErrorCode.POST_NOT_FOUND));
 
-        // Redis에 조회수 증가
-        viewCountService.increaseViewCount(postId);
+        // Redis TTL 기반 중복 방지 조회수 증가
+        viewCountService.increaseViewCountIfAbsent(postId, clientId);
 
         // 응답에는 DB 조회수 + Redis 미반영 조회수 합산
         long redisCount = viewCountService.getViewCountFromRedis(postId);
-        PostResponse response = PostResponse.from(post);
 
         return PostResponse.builder()
-                .id(response.getId())
-                .title(response.getTitle())
-                .content(response.getContent())
+                .id(post.getId())
+                .title(post.getTitle())
+                .content(post.getContent())
                 .viewCount(post.getViewCount() + redisCount)
-                .authorNickname(response.getAuthorNickname())
-                .authorId(response.getAuthorId())
-                .createdAt(response.getCreatedAt())
-                .updatedAt(response.getUpdatedAt())
+                .authorNickname(post.getMember().getNickname())
+                .authorId(post.getMember().getId())
+                .createdAt(post.getCreatedAt())
+                .updatedAt(post.getUpdatedAt())
                 .build();
     }
 
