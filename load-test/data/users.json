@@ -1,0 +1,252 @@
+[
+  {
+    "email": "testuser1@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser1"
+  },
+  {
+    "email": "testuser2@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser2"
+  },
+  {
+    "email": "testuser3@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser3"
+  },
+  {
+    "email": "testuser4@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser4"
+  },
+  {
+    "email": "testuser5@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser5"
+  },
+  {
+    "email": "testuser6@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser6"
+  },
+  {
+    "email": "testuser7@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser7"
+  },
+  {
+    "email": "testuser8@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser8"
+  },
+  {
+    "email": "testuser9@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser9"
+  },
+  {
+    "email": "testuser10@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser10"
+  },
+  {
+    "email": "testuser11@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser11"
+  },
+  {
+    "email": "testuser12@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser12"
+  },
+  {
+    "email": "testuser13@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser13"
+  },
+  {
+    "email": "testuser14@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser14"
+  },
+  {
+    "email": "testuser15@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser15"
+  },
+  {
+    "email": "testuser16@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser16"
+  },
+  {
+    "email": "testuser17@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser17"
+  },
+  {
+    "email": "testuser18@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser18"
+  },
+  {
+    "email": "testuser19@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser19"
+  },
+  {
+    "email": "testuser20@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser20"
+  },
+  {
+    "email": "testuser21@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser21"
+  },
+  {
+    "email": "testuser22@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser22"
+  },
+  {
+    "email": "testuser23@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser23"
+  },
+  {
+    "email": "testuser24@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser24"
+  },
+  {
+    "email": "testuser25@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser25"
+  },
+  {
+    "email": "testuser26@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser26"
+  },
+  {
+    "email": "testuser27@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser27"
+  },
+  {
+    "email": "testuser28@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser28"
+  },
+  {
+    "email": "testuser29@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser29"
+  },
+  {
+    "email": "testuser30@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser30"
+  },
+  {
+    "email": "testuser31@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser31"
+  },
+  {
+    "email": "testuser32@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser32"
+  },
+  {
+    "email": "testuser33@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser33"
+  },
+  {
+    "email": "testuser34@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser34"
+  },
+  {
+    "email": "testuser35@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser35"
+  },
+  {
+    "email": "testuser36@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser36"
+  },
+  {
+    "email": "testuser37@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser37"
+  },
+  {
+    "email": "testuser38@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser38"
+  },
+  {
+    "email": "testuser39@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser39"
+  },
+  {
+    "email": "testuser40@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser40"
+  },
+  {
+    "email": "testuser41@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser41"
+  },
+  {
+    "email": "testuser42@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser42"
+  },
+  {
+    "email": "testuser43@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser43"
+  },
+  {
+    "email": "testuser44@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser44"
+  },
+  {
+    "email": "testuser45@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser45"
+  },
+  {
+    "email": "testuser46@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser46"
+  },
+  {
+    "email": "testuser47@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser47"
+  },
+  {
+    "email": "testuser48@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser48"
+  },
+  {
+    "email": "testuser49@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser49"
+  },
+  {
+    "email": "testuser50@test.com",
+    "password": "test1234!!",
+    "nickname": "testuser50"
+  }
+]

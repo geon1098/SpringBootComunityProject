@@ -11,6 +11,7 @@
 - [트러블슈팅](#트러블슈팅)
   - [1. 게시글 조회수가 2씩 증가하는 문제](#1-게시글-조회수가-2씩-증가하는-문제)
   - [2. JWT 인증 필터에서 memberId 전달 문제](#2-jwt-인증-필터에서-memberid-전달-문제)
+  - [3. 단일 서버 환경에서의 대용량 트래픽 처리 구조 튜닝](#3-단일-서버-환경에서의-대용량-트래픽-처리-구조-튜닝)
 
 ## 기술 스택
 
@@ -569,3 +570,242 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 - `@AuthenticationPrincipal Long memberId`로 컨트롤러에서 안전하게 인증 사용자 ID를 주입받음
 - `UserDetails` 구현 없이 `Long` 타입을 principal로 직접 사용하는 **경량 인증 구조** 유지
 - 토큰 블랙리스트 검증과 예외 처리가 추가되어 필터 안정성 향상
+
+---
+
+### 3. 단일 서버 환경에서의 대용량 트래픽 처리 구조 튜닝
+
+> **요약:** 스케일 아웃(서버 증설) 이전에 단일 서버에서 처리할 수 있는 성능을 최대한 끌어올리기 위해, DB 인덱스 추가와 HikariCP 커넥션 풀 튜닝을 적용했다. 인덱스가 없는 상태에서 게시글 검색·정렬·댓글 조회 시 Full Table Scan이 발생하고, 기본 커넥션 풀(10개)로는 동시 요청이 몰릴 때 커넥션 대기 병목이 생기는 구조적 문제가 있었다. 이를 기존에 적용된 Redis 조회수 버퍼링, JPA N+1 방지, Stateless JWT와 결합하여 단일 서버 기준의 종합적인 성능 최적화를 완성했다.
+
+#### 문제 상황
+
+단일 서버 환경에서 트래픽이 증가할 때, 애플리케이션 레벨(Redis 버퍼링, fetchJoin 등)의 최적화만으로는 해결할 수 없는 두 가지 병목 지점이 남아 있었다.
+
+**병목 1 — DB 인덱스 부재**
+
+게시글 목록 조회 시 `created_at` 기준 정렬, `title` 검색, `member_id` 기준 JOIN이 빈번하게 발생한다. 인덱스가 없으면 PostgreSQL은 매번 **Full Table Scan**을 수행한다.
+
+```
+-- 인덱스 없는 상태에서의 실행 계획
+EXPLAIN SELECT * FROM posts ORDER BY created_at DESC LIMIT 10;
+
+Seq Scan on posts  (cost=0.00..12345.00)
+  → 테이블 전체를 순차적으로 읽은 후 정렬
+  → 데이터가 10만 건이면 10만 건을 모두 읽고 정렬
+```
+
+특히 QueryDSL로 동적 검색을 수행하는 `PostQueryRepository`에서 다음 쿼리들이 인덱스 없이 실행되고 있었다:
+
+```java
+// PostQueryRepository.java — 인덱스가 필요한 쿼리 패턴
+queryFactory.selectFrom(post)
+    .join(post.member).fetchJoin()        // member_id FK → 인덱스 필요
+    .where(post.title.containsIgnoreCase(keyword))  // title → 인덱스 필요
+    .orderBy(post.createdAt.desc())       // created_at → 인덱스 필요
+    .offset(pageable.getOffset())
+    .limit(pageable.getPageSize())
+    .fetch();
+```
+
+**병목 2 — HikariCP 기본 커넥션 풀(10개)**
+
+Spring Boot의 HikariCP 기본 설정은 `maximumPoolSize = 10`이다. 동시에 10개 이상의 요청이 DB 접근을 필요로 하면, 나머지 요청은 커넥션을 얻을 때까지 대기해야 한다.
+
+```
+동시 요청 15개 발생 시:
+  요청 1~10  → 커넥션 즉시 획득 → 쿼리 실행
+  요청 11~15 → 커넥션 풀 고갈 → 대기 (기본 timeout: 30초)
+               → 30초 후에도 얻지 못하면 SQLTransientConnectionException 발생
+```
+
+기본 `connection-timeout`이 30초(30000ms)로 설정했어서, 사용자는 응답 없이 30초를 기다린 후 에러를 받게 된다.
+
+#### 해결 전략
+
+단일 서버에서 최대 성능을 끌어내기 위해 **DB 레벨**과 **커넥션 레벨** 두 방향에서 튜닝했다.
+
+#### 해결 1 — DB 인덱스 추가
+
+JPA `@Table(indexes = ...)` 어노테이션으로 엔티티에 인덱스를 정의했다. `ddl-auto: update` 설정에 의해 애플리케이션 실행 시 Hibernate가 자동으로 인덱스를 생성한다.
+
+**Post 엔티티:**
+
+```java
+@Entity
+@Table(name = "posts", indexes = {
+    @Index(name = "idx_posts_member_id", columnList = "member_id"),
+    @Index(name = "idx_posts_created_at", columnList = "createdAt"),
+    @Index(name = "idx_posts_title", columnList = "title"),
+    @Index(name = "idx_posts_view_count", columnList = "viewCount")
+})
+public class Post { ... }
+```
+
+**Comment 엔티티:**
+
+```java
+@Entity
+@Table(name = "comments", indexes = {
+    @Index(name = "idx_comments_post_id", columnList = "post_id"),
+    @Index(name = "idx_comments_member_id", columnList = "member_id"),
+    @Index(name = "idx_comments_created_at", columnList = "createdAt")
+})
+public class Comment { ... }
+```
+
+**각 인덱스의 역할:**
+
+| 인덱스 | 대상 쿼리 | 효과 |
+|--------|----------|------|
+| `idx_posts_member_id` | `JOIN post.member`, 작성자별 게시글 조회 | FK JOIN 시 Full Scan → Index Scan |
+| `idx_posts_created_at` | `ORDER BY createdAt DESC LIMIT 10` | 정렬 후 자르기 → 인덱스에서 바로 상위 10건 추출 |
+| `idx_posts_title` | `WHERE title LIKE '%keyword%'` | 제목 검색 시 스캔 범위 축소 |
+| `idx_posts_view_count` | `ORDER BY viewCount DESC` | 인기순 정렬 시 Full Sort → Index Scan |
+| `idx_comments_post_id` | `WHERE post_id = ?`, `COUNT(post_id)` | 게시글별 댓글 조회/카운트 최적화 |
+| `idx_comments_member_id` | `JOIN comment.member` | 댓글 작성자 JOIN 최적화 |
+| `idx_comments_created_at` | `ORDER BY createdAt ASC` | 댓글 시간순 정렬 최적화 |
+
+```
+-- 인덱스 적용 후 실행 계획
+EXPLAIN SELECT * FROM posts ORDER BY created_at DESC LIMIT 10;
+
+Index Scan Backward using idx_posts_created_at on posts  (cost=0.00..1.23)
+  → 인덱스에서 역순으로 10건만 읽음
+  → 데이터가 100만 건이어도 10건만 접근
+```
+
+#### 해결 2 — HikariCP 커넥션 풀 튜닝
+
+```yaml
+# application-dev.yml
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 30       # 최대 커넥션 수 (기본 10 → 30)
+      minimum-idle: 10            # 유휴 시에도 유지할 최소 커넥션 수
+      connection-timeout: 3000    # 커넥션 획득 대기 시간 (30초 → 3초)
+      idle-timeout: 600000        # 유휴 커넥션 유지 시간 (10분)
+      max-lifetime: 1800000       # 커넥션 최대 수명 (30분)
+```
+
+**각 설정의 의미:**
+
+| 설정 | 기본값 | 변경값 | 이유 |
+|------|--------|--------|------|
+| `maximum-pool-size` | 10 | 30 | 동시 요청 30개까지 커넥션 대기 없이 처리 |
+| `minimum-idle` | 10 | 10 | 트래픽이 낮을 때에도 10개 커넥션을 미리 준비하여 Cold Start 방지 |
+| `connection-timeout` | 30000ms | 3000ms | 커넥션을 3초 내에 얻지 못하면 즉시 실패 → 사용자가 30초 대기하는 대신 빠르게 에러 응답 |
+| `idle-timeout` | 600000ms | 600000ms | 10분간 사용하지 않은 커넥션을 `minimum-idle`까지 반환 |
+| `max-lifetime` | 1800000ms | 1800000ms | 30분마다 커넥션 교체 → DB 측 타임아웃 전에 선제적으로 갱신 |
+
+```
+변경 전 (pool-size: 10, timeout: 30s):
+  동시 요청 20개 → 10개 즉시 처리, 10개는 최대 30초 대기
+  → 사용자 체감: 일부 요청이 30초 후 타임아웃 에러
+
+변경 후 (pool-size: 30, timeout: 3s):
+  동시 요청 20개 → 20개 모두 즉시 처리 (풀 여유 10개)
+  동시 요청 35개 → 30개 즉시 처리, 5개는 3초 내 획득 시도 → 실패 시 빠른 에러 응답
+  → 사용자 체감: 대부분 즉시 응답, 초과 시에도 빠르게 재시도 유도
+```
+
+**`maximum-pool-size`를 30으로 설정한 근거:** HikariCP 공식 문서에서 권장하는 공식은 `pool size = (core_count * 2) + effective_spindle_count`이다. 일반적인 4코어 서버 기준으로 `(4 * 2) + 1 = 9`가 최소 권장이며, 여유를 두어 30으로 설정했다. 너무 크게 설정하면 오히려 PostgreSQL의 컨텍스트 스위칭 오버헤드가 증가하므로, PostgreSQL의 `max_connections`(기본 100)를 고려하여 30~50 사이가 적절하다.
+
+#### 현재 적용된 전체 성능 최적화 현황
+
+단일 서버 기준으로 적용된 모든 최적화를 계층별로 정리하면 다음과 같다:
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                     클라이언트 계층                          │
+│                                                            │
+│  • Stateless JWT — 서버 세션 없음, 수평 확장 준비 완료       │
+│  • Axios 인터셉터 — 401 시 자동 토큰 재발급 (불필요한 재요청 방지)│
+│  • Promise.all — 게시글+댓글 병렬 요청 (RTT 절감)           │
+├────────────────────────────────────────────────────────────┤
+│                     애플리케이션 계층                        │
+│                                                            │
+│  • Redis 조회수 버퍼링 — DB 쓰기 부하 제거 (INCR + 5분 배치) │
+│  • SET NX + TTL — 중복 조회 원자적 차단 (불필요한 쓰기 제거) │
+│  • JPA LAZY 로딩 + fetchJoin — N+1 문제 방지               │
+│  • batch_fetch_size: 100 — LAZY 로딩 안전망                │
+│  • @Transactional(readOnly) — 읽기 시 Dirty Checking 생략  │
+│  • QueryDSL 페이지네이션 — 필요한 데이터만 조회              │
+├────────────────────────────────────────────────────────────┤
+│                     커넥션 계층                              │
+│                                                            │
+│  • HikariCP 풀 튜닝 — 최대 30개, 최소 유휴 10개             │
+│  • connection-timeout: 3초 — 빠른 실패 전략                 │
+│  • max-lifetime: 30분 — DB 타임아웃 전 선제 교체             │
+├────────────────────────────────────────────────────────────┤
+│                     데이터베이스 계층                        │
+│                                                            │
+│  • Post 인덱스 — member_id, created_at, title, viewCount   │
+│  • Comment 인덱스 — post_id, member_id, created_at         │
+│  • Full Table Scan → Index Scan 전환                       │
+└────────────────────────────────────────────────────────────┘
+```
+
+#### 결과 및 향후 개선 방향
+
+| 항목 | Before | After |
+|------|--------|-------|
+| DB 인덱스 | 없음 (Full Table Scan) | 7개 인덱스 적용 (Index Scan) |
+| 커넥션 풀 | 기본 10개, 타임아웃 30초 | 최대 30개, 타임아웃 3초 |
+| 조회수 처리 | Redis 버퍼링 적용 완료 | (유지) |
+| N+1 방지 | fetchJoin + batch_fetch_size 적용 완료 | (유지) |
+| 인증 구조 | Stateless JWT 적용 완료 | (유지) |
+
+현재 단일 서버에서 할 수 있는 주요 튜닝은 완료된 상태이다. 이후 트래픽이 더 증가하면 다음 단계로 확장할 수 있다:
+
+| 단계 | 내용 | 적용 시점 |
+|------|------|----------|
+| 1단계 | GZIP 압축, @Cacheable 캐싱, Rate Limiting | 단일 서버 한계 도달 전 |
+| 2단계 | Nginx 리버스 프록시, 로드 밸런서 | 단일 서버 한계 도달 시 |
+| 3단계 | DB Read Replica, Redis Cluster | 데이터 계층 병목 시 |
+| 4단계 | Kafka 이벤트 기반, 마이크로서비스 분리 | 서비스 규모 확장 시 |
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

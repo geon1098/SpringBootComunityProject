@@ -14,7 +14,12 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "posts")
+@Table(name = "posts", indexes = {
+		@Index(name = "idx_posts_member_id", columnList = "member_id"),
+		@Index(name = "idx_posts_created_at", columnList = "createdAt"),
+		@Index(name = "idx_posts_title", columnList = "title"),
+		@Index(name = "idx_posts_view_count", columnList = "viewCount")
+})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Post {
